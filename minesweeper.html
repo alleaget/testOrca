@@ -164,6 +164,7 @@
       padding: 7px 14px;
       font-size: 0.9rem;
       cursor: pointer;
+      touch-action: manipulation;
       transition: all 0.15s ease;
     }
 
@@ -301,8 +302,10 @@
       align-items: center;
       justify-content: center;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: calc(var(--cell-size) * 0.52);
+      line-height: 1;
       cursor: pointer;
+      touch-action: manipulation;
       transition: background 0.08s ease, transform 0.08s ease;
       background: var(--cell-hidden-bg);
       box-shadow: var(--cell-hidden-shadow);
@@ -422,7 +425,7 @@
   </div>
 
   <div class="tips">
-    左键翻开 · 右键插旗/取消 · 双击数字快速展开周围（已插旗数等于数字时）
+    左键翻开 · 右键插旗/取消 · 双击或中键点击数字快速展开 · 快捷键：R 重开 / F 切换插旗模式
   </div>
 
   <script>
@@ -461,10 +464,16 @@
     const cMinesEl = document.getElementById('cMines');
     const customDensityEl = document.getElementById('customDensity');
 
+    function parseCustomInputs() {
+      const c = Math.max(5, Math.min(40, Math.floor(Number(cColsEl.value)) || 12));
+      const r = Math.max(5, Math.min(30, Math.floor(Number(cRowsEl.value)) || 12));
+      const maxMines = r * c - 1;
+      const m = Math.max(1, Math.min(maxMines, Math.floor(Number(cMinesEl.value)) || 20));
+      return { c, r, m };
+    }
+
     function updateCustomDensity() {
-      const c = Math.max(5, Math.min(40, Number(cColsEl.value) || 12));
-      const r = Math.max(5, Math.min(30, Number(cRowsEl.value) || 12));
-      const m = Math.max(1, Math.min(r * c - 1, Number(cMinesEl.value) || 20));
+      const { c, r, m } = parseCustomInputs();
       const pct = ((m / (r * c)) * 100).toFixed(1);
       customDensityEl.textContent = `密度 ${pct}%`;
     }
@@ -473,6 +482,21 @@
       el.addEventListener('input', updateCustomDensity);
     });
     updateCustomDensity();
+
+    function applyCustomGame() {
+      const { c, r, m } = parseCustomInputs();
+      cColsEl.value = c;
+      cRowsEl.value = r;
+      cMinesEl.value = m;
+      updateCustomDensity();
+      cols = c;
+      rows = r;
+      totalMines = m;
+      localStorage.setItem('minesweeper_custom', JSON.stringify({ c, r, m }));
+      const cellSize = cols >= 30 ? 26 : cols >= 18 ? 28 : 32;
+      document.documentElement.style.setProperty('--cell-size', `${cellSize}px`);
+      initGame();
+    }
 
     function applyDifficulty(diff) {
       const validDiff = PRESETS[diff] || diff === 'custom' ? diff : 'easy';
@@ -484,7 +508,7 @@
 
       if (validDiff === 'custom') {
         customBar.classList.add('show');
-        document.documentElement.style.setProperty('--cell-size', '30px');
+        applyCustomGame();
       } else {
         customBar.classList.remove('show');
         const preset = PRESETS[validDiff];
@@ -661,12 +685,12 @@
         return;
       }
 
-      // BFS 展开空白区域
+      // BFS 展开空白区域（入队即标记，避免重复入队和 O(n) shift）
+      cell.revealed = true;
       const queue = [cell];
-      while (queue.length > 0) {
-        const cur = queue.shift();
-        if (cur.revealed || cur.flagged) continue;
-        cur.revealed = true;
+      let head = 0;
+      while (head < queue.length) {
+        const cur = queue[head++];
         revealedCount++;
         cur.el.classList.add('revealed');
         if (cur.count > 0) {
@@ -675,6 +699,7 @@
         } else {
           for (const n of getNeighbors(cur.r, cur.c)) {
             if (!n.revealed && !n.flagged && !n.mine) {
+              n.revealed = true;
               queue.push(n);
             }
           }
@@ -787,12 +812,45 @@
       chordCell(cell);
     });
 
+    boardEl.addEventListener('mousedown', (e) => {
+      if (gameOver) return;
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      const cell = grid[Number(el.dataset.r)][Number(el.dataset.c)];
+      if (e.button === 1) {
+        e.preventDefault();
+        chordCell(cell);
+        return;
+      }
+      if (e.button === 0 && !cell.revealed && !cell.flagged) {
+        resetBtn.textContent = '😮';
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!gameOver && resetBtn.textContent === '😮') {
+        resetBtn.textContent = '🙂';
+      }
+    });
+
     resetBtn.addEventListener('click', initGame);
 
-    flagModeBtn.addEventListener('click', () => {
+    function toggleFlagMode() {
       flagMode = !flagMode;
       flagModeBtn.textContent = flagMode ? '🚩 插旗模式：开' : '🚩 插旗模式：关';
       flagModeBtn.classList.toggle('active', flagMode);
+    }
+
+    flagModeBtn.addEventListener('click', toggleFlagMode);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        initGame();
+      } else if (key === 'f') {
+        toggleFlagMode();
+      }
     });
 
     diffBar.addEventListener('click', (e) => {
@@ -801,25 +859,20 @@
       applyDifficulty(btn.dataset.diff);
     });
 
-    document.getElementById('applyCustom').addEventListener('click', () => {
-      const c = Math.max(5, Math.min(40, Number(cColsEl.value) || 12));
-      const r = Math.max(5, Math.min(30, Number(cRowsEl.value) || 12));
-      const maxMines = r * c - 1;
-      const m = Math.max(1, Math.min(maxMines, Number(cMinesEl.value) || 20));
-      cColsEl.value = c;
-      cRowsEl.value = r;
-      cMinesEl.value = m;
-      updateCustomDensity();
-      cols = c;
-      rows = r;
-      totalMines = m;
-      const cellSize = cols >= 30 ? 26 : cols >= 18 ? 28 : 32;
-      document.documentElement.style.setProperty('--cell-size', `${cellSize}px`);
-      initGame();
-    });
+    document.getElementById('applyCustom').addEventListener('click', applyCustomGame);
+
+    try {
+      const savedCustom = JSON.parse(localStorage.getItem('minesweeper_custom') || 'null');
+      if (savedCustom) {
+        cColsEl.value = savedCustom.c;
+        cRowsEl.value = savedCustom.r;
+        cMinesEl.value = savedCustom.m;
+        updateCustomDensity();
+      }
+    } catch (_) {}
 
     const savedDiff = localStorage.getItem('minesweeper_diff');
-    if (savedDiff && PRESETS[savedDiff]) {
+    if (savedDiff && (PRESETS[savedDiff] || savedDiff === 'custom')) {
       applyDifficulty(savedDiff);
     } else {
       applyDifficulty('easy');
