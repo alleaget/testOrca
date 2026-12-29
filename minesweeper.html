@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>扫雷 Minesweeper</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-gradient: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+      --panel: #1e293b;
+      --panel-border: #334155;
+      --panel-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --btn-hover: #273549;
+      --btn-active-text: #0f172a;
+      --hud-bg: #0f172a;
+      --counter-mine: #f43f5e;
+      --counter-time: #38bdf8;
+      --board-bg: #0b1120;
+      --cell-hidden-bg: linear-gradient(145deg, #3b4b63, #2b3749);
+      --cell-hidden-hover-bg: linear-gradient(145deg, #4b5d78, #36455b);
+      --cell-hidden-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.12), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+      --cell-revealed-bg: #111827;
+      --cell-revealed-shadow: inset 0 0 0 1px #1f2937;
+      --cell-radius: 5px;
+      --mine-wrong-bg: #7f1d1d;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --n1: #38bdf8;
+      --n2: #4ade80;
+      --n3: #f87171;
+      --n4: #a78bfa;
+      --n5: #fb923c;
+      --n6: #2dd4bf;
+      --n7: #e2e8f0;
+      --n8: #94a3b8;
+      --cell-size: 32px;
+    }
+
+    :root[data-theme="classic"] {
+      --bg: #008080;
+      --bg-gradient: linear-gradient(180deg, #008080 0%, #006666 100%);
+      --panel: #c0c0c0;
+      --panel-border: #808080;
+      --panel-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #808080, 0 14px 32px rgba(0, 0, 0, 0.35);
+      --text: #111827;
+      --muted: #374151;
+      --btn-hover: #d4d4d4;
+      --btn-active-text: #ffffff;
+      --hud-bg: #bdbdbd;
+      --counter-mine: #ff0000;
+      --counter-time: #ff0000;
+      --board-bg: #808080;
+      --cell-hidden-bg: #c0c0c0;
+      --cell-hidden-hover-bg: #cfcfcf;
+      --cell-hidden-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #7b7b7b;
+      --cell-revealed-bg: #d4d4d4;
+      --cell-revealed-shadow: inset 0 0 0 1px #9ca3af;
+      --cell-radius: 1px;
+      --mine-wrong-bg: #fca5a5;
+      --accent: #000080;
+      --danger: #dc2626;
+      --success: #15803d;
+      --n1: #0000ff;
+      --n2: #008000;
+      --n3: #ff0000;
+      --n4: #000080;
+      --n5: #800000;
+      --n6: #008080;
+      --n7: #000000;
+      --n8: #555555;
+    }
+
+    :root[data-theme="classic"] h1,
+    :root[data-theme="classic"] .tips {
+      color: #f8fafc;
+    }
+
+    :root[data-theme="classic"] .counter {
+      background: #000000;
+      border-radius: 4px;
+      padding: 2px 6px;
+      box-shadow: inset 1px 1px 0 #404040, inset -1px -1px 0 #ffffff;
+    }
+
+    :root[data-theme="matcha"] {
+      --bg: #ecfdf5;
+      --bg-gradient: radial-gradient(circle at top, #f0fdf4 0%, #dcfce7 100%);
+      --panel: #ffffff;
+      --panel-border: #bbf7d0;
+      --panel-shadow: 0 16px 40px rgba(22, 101, 52, 0.12);
+      --text: #14532d;
+      --muted: #4d7c5b;
+      --btn-hover: #dcfce7;
+      --btn-active-text: #ffffff;
+      --hud-bg: #f0fdf4;
+      --counter-mine: #e11d48;
+      --counter-time: #059669;
+      --board-bg: #bbf7d0;
+      --cell-hidden-bg: linear-gradient(145deg, #86efac, #4ade80);
+      --cell-hidden-hover-bg: linear-gradient(145deg, #a7f3d0, #6ee7b7);
+      --cell-hidden-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.65), inset -1px -1px 0 rgba(21, 128, 61, 0.25);
+      --cell-revealed-bg: #f8fafc;
+      --cell-revealed-shadow: inset 0 0 0 1px #d1fae5;
+      --cell-radius: 6px;
+      --mine-wrong-bg: #fecdd3;
+      --accent: #16a34a;
+      --danger: #ef4444;
+      --success: #15803d;
+      --n1: #2563eb;
+      --n2: #16a34a;
+      --n3: #dc2626;
+      --n4: #7c3aed;
+      --n5: #ea580c;
+      --n6: #0d9488;
+      --n7: #1f2937;
+      --n8: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 40px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 1.6rem;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--btn-hover);
+      border-color: var(--accent);
+    }
+
+    .btn.active {
+      background: var(--accent);
+      color: var(--btn-active-text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .theme-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .theme-bar .btn {
+      padding: 5px 12px;
+      font-size: 0.82rem;
+    }
+
+    .custom-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 14px;
+      background: var(--panel);
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      font-size: 0.85rem;
+    }
+
+    .custom-bar.show {
+      display: flex;
+    }
+
+    .custom-bar input {
+      width: 58px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--panel-border);
+      background: var(--hud-bg);
+      color: var(--text);
+      text-align: center;
+    }
+
+    .game-shell {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: var(--panel-shadow);
+      max-width: 100%;
+    }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      background: var(--hud-bg);
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+    }
+
+    .counter {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--counter-mine);
+      min-width: 64px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    .counter.time {
+      color: var(--counter-time);
+    }
+
+    .face-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      font-size: 1.4rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .face-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .face-btn:active {
+      transform: scale(0.93);
+    }
+
+    .board-wrap {
+      overflow: auto;
+      max-width: calc(100vw - 56px);
+      padding: 2px;
+    }
+
+    .board {
+      display: grid;
+      gap: 2px;
+      background: var(--board-bg);
+      padding: 4px;
+      border-radius: 8px;
+      width: max-content;
+      margin: 0 auto;
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      border-radius: var(--cell-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.08s ease, transform 0.08s ease;
+      background: var(--cell-hidden-bg);
+      box-shadow: var(--cell-hidden-shadow);
+    }
+
+    .cell:hover:not(.revealed) {
+      background: var(--cell-hidden-hover-bg);
+    }
+
+    .cell.revealed {
+      background: var(--cell-revealed-bg);
+      box-shadow: var(--cell-revealed-shadow);
+      cursor: default;
+    }
+
+    .cell.mine-hit {
+      background: var(--danger);
+      box-shadow: none;
+    }
+
+    .cell.mine-wrong {
+      background: var(--mine-wrong-bg);
+    }
+
+    .cell.flag {
+      color: var(--counter-mine);
+    }
+
+    .n1 { color: var(--n1); }
+    .n2 { color: var(--n2); }
+    .n3 { color: var(--n3); }
+    .n4 { color: var(--n4); }
+    .n5 { color: var(--n5); }
+    .n6 { color: var(--n6); }
+    .n7 { color: var(--n7); }
+    .n8 { color: var(--n8); }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .status-text {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .status-text.win { color: var(--success); }
+    .status-text.lose { color: var(--danger); }
+
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tips {
+      margin-top: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <h1>💣 扫雷</h1>
+
+  <div class="theme-bar" id="themeBar" aria-label="主题切换">
+    <button class="btn active" data-theme="dark">🌙 暗夜</button>
+    <button class="btn" data-theme="classic">🪟 经典复古</button>
+    <button class="btn" data-theme="matcha">🌿 清新森林</button>
+  </div>
+
+  <div class="toolbar" id="diffBar" aria-label="难度选择">
+    <button class="btn" data-diff="novice">入门 (7×7 · 6雷)</button>
+    <button class="btn active" data-diff="easy">初级 (9×9 · 10雷)</button>
+    <button class="btn" data-diff="medium">中级 (16×16 · 40雷)</button>
+    <button class="btn" data-diff="hard">高级 (30×16 · 99雷)</button>
+    <button class="btn" data-diff="expert">专家 (30×20 · 140雷)</button>
+    <button class="btn" data-diff="hell">地狱 (30×24 · 200雷)</button>
+    <button class="btn" data-diff="custom">自定义</button>
+  </div>
+
+  <div class="custom-bar" id="customBar">
+    <label>宽 <input type="number" id="cCols" min="5" max="40" value="12"></label>
+    <label>高 <input type="number" id="cRows" min="5" max="30" value="12"></label>
+    <label>雷数 <input type="number" id="cMines" min="1" max="500" value="20"></label>
+    <span id="customDensity" style="color: var(--muted);">密度 13.9%</span>
+    <button class="btn active" id="applyCustom">开始</button>
+  </div>
+
+  <div class="game-shell">
+    <div class="hud">
+      <div class="counter" id="mineCounter" title="剩余雷数">010</div>
+      <button class="face-btn" id="resetBtn" title="重新开始">🙂</button>
+      <div class="counter time" id="timer" title="用时(秒)">000</div>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="footer-bar">
+      <div class="status-text" id="statusText">点击任意格子开始</div>
+      <div class="mode-toggle">
+        <button class="btn" id="flagModeBtn" title="切换插旗模式（适合触屏）">🚩 插旗模式：关</button>
+        <span id="bestTime">最佳：--</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tips">
+    左键翻开 · 右键插旗/取消 · 双击数字快速展开周围（已插旗数等于数字时）
+  </div>
+
+  <script>
+    const PRESETS = {
+      novice: { rows: 7, cols: 7, mines: 6, cellSize: 36 },
+      easy: { rows: 9, cols: 9, mines: 10, cellSize: 34 },
+      medium: { rows: 16, cols: 16, mines: 40, cellSize: 30 },
+      hard: { rows: 16, cols: 30, mines: 99, cellSize: 28 },
+      expert: { rows: 20, cols: 30, mines: 140, cellSize: 26 },
+      hell: { rows: 24, cols: 30, mines: 200, cellSize: 24 }
+    };
+
+    let currentDiff = 'easy';
+    let rows = 9, cols = 9, totalMines = 10;
+    let grid = [];
+    let firstClick = true;
+    let gameOver = false;
+    let flags = 0;
+    let revealedCount = 0;
+    let timerId = null;
+    let seconds = 0;
+    let flagMode = false;
+
+    const boardEl = document.getElementById('board');
+    const mineCounterEl = document.getElementById('mineCounter');
+    const timerEl = document.getElementById('timer');
+    const resetBtn = document.getElementById('resetBtn');
+    const statusTextEl = document.getElementById('statusText');
+    const flagModeBtn = document.getElementById('flagModeBtn');
+    const bestTimeEl = document.getElementById('bestTime');
+    const diffBar = document.getElementById('diffBar');
+    const customBar = document.getElementById('customBar');
+    const themeBar = document.getElementById('themeBar');
+    const cColsEl = document.getElementById('cCols');
+    const cRowsEl = document.getElementById('cRows');
+    const cMinesEl = document.getElementById('cMines');
+    const customDensityEl = document.getElementById('customDensity');
+
+    function updateCustomDensity() {
+      const c = Math.max(5, Math.min(40, Number(cColsEl.value) || 12));
+      const r = Math.max(5, Math.min(30, Number(cRowsEl.value) || 12));
+      const m = Math.max(1, Math.min(r * c - 1, Number(cMinesEl.value) || 20));
+      const pct = ((m / (r * c)) * 100).toFixed(1);
+      customDensityEl.textContent = `密度 ${pct}%`;
+    }
+
+    [cColsEl, cRowsEl, cMinesEl].forEach(el => {
+      el.addEventListener('input', updateCustomDensity);
+    });
+    updateCustomDensity();
+
+    function applyDifficulty(diff) {
+      const validDiff = PRESETS[diff] || diff === 'custom' ? diff : 'easy';
+      currentDiff = validDiff;
+      localStorage.setItem('minesweeper_diff', validDiff);
+      diffBar.querySelectorAll('.btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.diff === validDiff);
+      });
+
+      if (validDiff === 'custom') {
+        customBar.classList.add('show');
+        document.documentElement.style.setProperty('--cell-size', '30px');
+      } else {
+        customBar.classList.remove('show');
+        const preset = PRESETS[validDiff];
+        rows = preset.rows;
+        cols = preset.cols;
+        totalMines = preset.mines;
+        document.documentElement.style.setProperty('--cell-size', `${preset.cellSize}px`);
+        initGame();
+      }
+    }
+
+    function applyTheme(theme) {
+      const validThemes = ['dark', 'classic', 'matcha'];
+      const next = validThemes.includes(theme) ? theme : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('minesweeper_theme', next);
+      themeBar.querySelectorAll('.btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.theme === next);
+      });
+    }
+
+    themeBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn');
+      if (!btn) return;
+      applyTheme(btn.dataset.theme);
+    });
+
+    applyTheme(localStorage.getItem('minesweeper_theme') || 'dark');
+
+    function pad3(n) {
+      if (n < 0) return '-' + String(Math.min(99, Math.abs(n))).padStart(2, '0');
+      return String(Math.min(999, n)).padStart(3, '0');
+    }
+
+    function updateBestDisplay() {
+      if (currentDiff === 'custom') {
+        bestTimeEl.textContent = '最佳：--';
+        return;
+      }
+      const best = localStorage.getItem('minesweeper_best_' + currentDiff);
+      bestTimeEl.textContent = best ? `最佳：${best}s` : '最佳：--';
+    }
+
+    function saveBest(sec) {
+      if (currentDiff === 'custom') return;
+      const key = 'minesweeper_best_' + currentDiff;
+      const prev = localStorage.getItem(key);
+      if (!prev || sec < Number(prev)) {
+        localStorage.setItem(key, String(sec));
+        updateBestDisplay();
+      }
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerId = setInterval(() => {
+        seconds++;
+        timerEl.textContent = pad3(seconds);
+      }, 1000);
+    }
+
+    function initGame() {
+      stopTimer();
+      firstClick = true;
+      gameOver = false;
+      flags = 0;
+      revealedCount = 0;
+      seconds = 0;
+      timerEl.textContent = '000';
+      mineCounterEl.textContent = pad3(totalMines);
+      resetBtn.textContent = '🙂';
+      statusTextEl.textContent = '点击任意格子开始';
+      statusTextEl.className = 'status-text';
+      updateBestDisplay();
+
+      grid = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => ({
+          r, c,
+          mine: false,
+          revealed: false,
+          flagged: false,
+          count: 0,
+          el: null
+        }))
+      );
+
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+      boardEl.innerHTML = '';
+
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          grid[r][c].el = cell;
+          frag.appendChild(cell);
+        }
+      }
+      boardEl.appendChild(frag);
+    }
+
+    function getNeighbors(r, c) {
+      const res = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            res.push(grid[nr][nc]);
+          }
+        }
+      }
+      return res;
+    }
+
+    function placeMines(safeR, safeC) {
+      const forbidden = new Set();
+      forbidden.add(`${safeR},${safeC}`);
+      // 尽量保证首次点击周围也无雷（如果格子够多）
+      if (rows * cols - totalMines >= 9) {
+        for (const n of getNeighbors(safeR, safeC)) {
+          forbidden.add(`${n.r},${n.c}`);
+        }
+      }
+
+      const candidates = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!forbidden.has(`${r},${c}`)) candidates.push(grid[r][c]);
+        }
+      }
+
+      // Fisher-Yates 洗牌
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+
+      const count = Math.min(totalMines, candidates.length);
+      for (let i = 0; i < count; i++) {
+        candidates[i].mine = true;
+      }
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!grid[r][c].mine) {
+            grid[r][c].count = getNeighbors(r, c).filter(n => n.mine).length;
+          }
+        }
+      }
+    }
+
+    function revealCell(cell) {
+      if (gameOver || cell.revealed || cell.flagged) return;
+
+      if (firstClick) {
+        firstClick = false;
+        placeMines(cell.r, cell.c);
+        startTimer();
+        statusTextEl.textContent = '游戏进行中...';
+      }
+
+      if (cell.mine) {
+        endGame(false, cell);
+        return;
+      }
+
+      // BFS 展开空白区域
+      const queue = [cell];
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.revealed || cur.flagged) continue;
+        cur.revealed = true;
+        revealedCount++;
+        cur.el.classList.add('revealed');
+        if (cur.count > 0) {
+          cur.el.textContent = cur.count;
+          cur.el.classList.add('n' + cur.count);
+        } else {
+          for (const n of getNeighbors(cur.r, cur.c)) {
+            if (!n.revealed && !n.flagged && !n.mine) {
+              queue.push(n);
+            }
+          }
+        }
+      }
+
+      checkWin();
+    }
+
+    function toggleFlag(cell) {
+      if (gameOver || cell.revealed) return;
+      cell.flagged = !cell.flagged;
+      if (cell.flagged) {
+        flags++;
+        cell.el.textContent = '🚩';
+        cell.el.classList.add('flag');
+      } else {
+        flags--;
+        cell.el.textContent = '';
+        cell.el.classList.remove('flag');
+      }
+      mineCounterEl.textContent = pad3(totalMines - flags);
+    }
+
+    function chordCell(cell) {
+      if (gameOver || !cell.revealed || cell.count === 0) return;
+      const neighbors = getNeighbors(cell.r, cell.c);
+      const flagCount = neighbors.filter(n => n.flagged).length;
+      if (flagCount === cell.count) {
+        for (const n of neighbors) {
+          if (!n.revealed && !n.flagged) {
+            revealCell(n);
+          }
+        }
+      }
+    }
+
+    function checkWin() {
+      if (revealedCount === rows * cols - totalMines) {
+        endGame(true);
+      }
+    }
+
+    function endGame(won, hitCell = null) {
+      gameOver = true;
+      stopTimer();
+
+      if (won) {
+        resetBtn.textContent = '😎';
+        statusTextEl.textContent = `🎉 恭喜过关！用时 ${seconds} 秒`;
+        statusTextEl.className = 'status-text win';
+        mineCounterEl.textContent = '000';
+        saveBest(seconds);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = grid[r][c];
+            if (cell.mine && !cell.flagged) {
+              cell.el.textContent = '🚩';
+              cell.el.classList.add('flag');
+            }
+          }
+        }
+      } else {
+        resetBtn.textContent = '😵';
+        statusTextEl.textContent = '💥 踩到地雷了！点击笑脸重试';
+        statusTextEl.className = 'status-text lose';
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = grid[r][c];
+            if (cell.mine && !cell.flagged) {
+              cell.el.classList.add('revealed');
+              cell.el.textContent = '💣';
+            } else if (!cell.mine && cell.flagged) {
+              cell.el.classList.add('mine-wrong');
+              cell.el.textContent = '❌';
+            }
+          }
+        }
+        if (hitCell) {
+          hitCell.el.classList.add('mine-hit');
+          hitCell.el.textContent = '💥';
+        }
+      }
+    }
+
+    // 事件委托
+    boardEl.addEventListener('click', (e) => {
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      const cell = grid[Number(el.dataset.r)][Number(el.dataset.c)];
+      if (flagMode) {
+        toggleFlag(cell);
+      } else {
+        revealCell(cell);
+      }
+    });
+
+    boardEl.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      const cell = grid[Number(el.dataset.r)][Number(el.dataset.c)];
+      toggleFlag(cell);
+    });
+
+    boardEl.addEventListener('dblclick', (e) => {
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      const cell = grid[Number(el.dataset.r)][Number(el.dataset.c)];
+      chordCell(cell);
+    });
+
+    resetBtn.addEventListener('click', initGame);
+
+    flagModeBtn.addEventListener('click', () => {
+      flagMode = !flagMode;
+      flagModeBtn.textContent = flagMode ? '🚩 插旗模式：开' : '🚩 插旗模式：关';
+      flagModeBtn.classList.toggle('active', flagMode);
+    });
+
+    diffBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn');
+      if (!btn) return;
+      applyDifficulty(btn.dataset.diff);
+    });
+
+    document.getElementById('applyCustom').addEventListener('click', () => {
+      const c = Math.max(5, Math.min(40, Number(cColsEl.value) || 12));
+      const r = Math.max(5, Math.min(30, Number(cRowsEl.value) || 12));
+      const maxMines = r * c - 1;
+      const m = Math.max(1, Math.min(maxMines, Number(cMinesEl.value) || 20));
+      cColsEl.value = c;
+      cRowsEl.value = r;
+      cMinesEl.value = m;
+      updateCustomDensity();
+      cols = c;
+      rows = r;
+      totalMines = m;
+      const cellSize = cols >= 30 ? 26 : cols >= 18 ? 28 : 32;
+      document.documentElement.style.setProperty('--cell-size', `${cellSize}px`);
+      initGame();
+    });
+
+    const savedDiff = localStorage.getItem('minesweeper_diff');
+    if (savedDiff && PRESETS[savedDiff]) {
+      applyDifficulty(savedDiff);
+    } else {
+      applyDifficulty('easy');
+    }
+  </script>
+</body>
+</html>
